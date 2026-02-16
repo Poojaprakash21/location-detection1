@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hybrid Location Detection Demo</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --secondary-gradient: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            --success-gradient: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            --cached-gradient: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+            --dark-bg: #0f0f1e;
+            --card-bg: rgba(255, 255, 255, 0.08);
+            --card-border: rgba(255, 255, 255, 0.18);
+            --text-primary: #ffffff;
+            --text-secondary: rgba(255, 255, 255, 0.7);
+            --text-muted: rgba(255, 255, 255, 0.5);
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: var(--dark-bg);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            background-image:
+                radial-gradient(circle at 20% 50%, rgba(102, 126, 234, 0.15) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(118, 75, 162, 0.15) 0%, transparent 50%);
+        }
+
+        .container {
+            max-width: 600px;
+            width: 100%;
+            animation: fadeIn 0.6s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            background: var(--primary-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 12px;
+        }
+
+        .header p {
+            color: var(--text-secondary);
+            font-size: 1rem;
+            line-height: 1.6;
+        }
+
+        .card {
+            background: var(--card-bg);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--card-border);
+            border-radius: 20px;
+            padding: 32px;
+            margin-bottom: 24px;
+            transition: all 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 32px rgba(102, 126, 234, 0.2);
+        }
+
+        .btn {
+            width: 100%;
+            padding: 16px 32px;
+            font-size: 1rem;
+            font-weight: 600;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-family: 'Inter', sans-serif;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn-primary {
+            background: var(--primary-gradient);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-primary:active {
+            transform: translateY(0);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        .location-display {
+            display: none;
+            animation: slideUp 0.4s ease-out;
+        }
+
+        .location-display.active {
+            display: block;
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .location-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .location-item:last-child {
+            border-bottom: none;
+        }
+
+        .location-label {
+            color: var(--text-muted);
+            font-size: 0.875rem;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .location-value {
+            color: var(--text-primary);
+            font-size: 1rem;
+            font-weight: 600;
+            text-align: right;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .badge-gps {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+        }
+
+        .badge-ip {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+        }
+
+        .badge-manual {
+            background: linear-gradient(135deg, #ffa751 0%, #ffe259 100%);
+            color: #333;
+        }
+
+        .badge-cached {
+            background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+            color: #333;
+        }
+
+        .status-message {
+            text-align: center;
+            padding: 16px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            font-size: 0.9rem;
+            display: none;
+        }
+
+        .status-message.active {
+            display: block;
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        .status-info {
+            background: rgba(79, 172, 254, 0.2);
+            border: 1px solid rgba(79, 172, 254, 0.3);
+            color: #4facfe;
+        }
+
+        .status-warning {
+            background: rgba(255, 167, 81, 0.2);
+            border: 1px solid rgba(255, 167, 81, 0.3);
+            color: #ffa751;
+        }
+
+        .status-success {
+            background: rgba(0, 242, 254, 0.2);
+            border: 1px solid rgba(0, 242, 254, 0.3);
+            color: #00f2fe;
+        }
+
+        .loading-spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin-right: 8px;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .manual-input {
+            display: none;
+            margin-top: 20px;
+        }
+
+        .manual-input.active {
+            display: block;
+            animation: slideUp 0.4s ease-out;
+        }
+
+        .input-group {
+            margin-bottom: 16px;
+        }
+
+        .input-group label {
+            display: block;
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+            font-weight: 500;
+            margin-bottom: 8px;
+        }
+
+        .input-group input {
+            width: 100%;
+            padding: 12px 16px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            color: white;
+            font-size: 1rem;
+            font-family: 'Inter', sans-serif;
+            transition: all 0.3s ease;
+        }
+
+        .input-group input:focus {
+            outline: none;
+            border-color: #667eea;
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        .info-box {
+            background: rgba(102, 126, 234, 0.1);
+            border: 1px solid rgba(102, 126, 234, 0.2);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 24px;
+        }
+
+        .info-box h3 {
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: #667eea;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .info-box p {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        .explanation-box {
+            background: rgba(168, 237, 234, 0.1);
+            border: 1px solid rgba(168, 237, 234, 0.2);
+            border-radius: 12px;
+            padding: 16px;
+            margin-top: 20px;
+            display: none;
+        }
+
+        .explanation-box.active {
+            display: block;
+            animation: slideUp 0.4s ease-out;
+        }
+
+        .explanation-box h4 {
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: #a8edea;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .explanation-box p {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        @media (max-width: 640px) {
+            .header h1 {
+                font-size: 2rem;
+            }
+
+            .card {
+                padding: 24px;
+            }
+
+            .location-value {
+                font-size: 0.875rem;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📍 Location Detection</h1>
+            <p>Production-grade hybrid location detection with automatic fallback</p>
+        </div>
+
+        <div class="info-box">
+            <h3>How It Works</h3>
+            <p>This system automatically detects your location using: <strong>GPS</strong> (high accuracy) →
+                <strong>Cached Location</strong> (if recent) → <strong>IP Address</strong> (approximate) →
+                <strong>Manual Input</strong> (as final fallback).
+            </p>
+        </div>
+
+        <div id="statusMessage" class="status-message"></div>
+
+        <div class="card">
+            <button id="detectBtn" class="btn btn-primary" onclick="detectLocation()">
+                🎯 Detect My Location
+            </button>
+
+            <div id="locationDisplay" class="location-display">
+                <div class="location-item">
+                    <span class="location-label">Source</span>
+                    <span class="location-value"><span id="sourceValue" class="badge"></span></span>
+                </div>
+                <div class="location-item" id="coordsItem" style="display: none;">
+                    <span class="location-label">Coordinates</span>
+                    <span class="location-value" id="coordsValue">-</span>
+                </div>
+                <div class="location-item" id="accuracyItem" style="display: none;">
+                    <span class="location-label">Accuracy</span>
+                    <span class="location-value" id="accuracyValue">-</span>
+                </div>
+                <div class="location-item">
+                    <span class="location-label">City</span>
+                    <span class="location-value" id="cityValue">-</span>
+                </div>
+                <div class="location-item" id="areaItem" style="display: none;">
+                    <span class="location-label">Area</span>
+                    <span class="location-value" id="areaValue">-</span>
+                </div>
+                <div class="location-item" id="regionItem" style="display: none;">
+                    <span class="location-label">Region</span>
+                    <span class="location-value" id="regionValue">-</span>
+                </div>
+                <div class="location-item">
+                    <span class="location-label">Detected At</span>
+                    <span class="location-value" id="timestampValue">-</span>
+                </div>
+            </div>
+
+            <div id="explanationBox" class="explanation-box">
+                <h4>How was this detected?</h4>
+                <p id="explanationText"></p>
+            </div>
+
+            <div id="manualInput" class="manual-input">
+                <div class="input-group">
+                    <label for="cityInput">City *</label>
+                    <input type="text" id="cityInput" placeholder="Enter your city" required>
+                </div>
+                <div class="input-group">
+                    <label for="regionInput">Region (Optional)</label>
+                    <input type="text" id="regionInput" placeholder="Enter your state/region">
+                </div>
+                <button class="btn btn-secondary" onclick="submitManualLocation()">
+                    ✓ Confirm Location
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8000';
+
+        // ... [Explanations object remains same] ...
+
+        function resetUI() {
+            document.getElementById('locationDisplay').classList.remove('active');
+            document.getElementById('manualInput').classList.remove('active');
+            document.getElementById('explanationBox').classList.remove('active');
+            document.getElementById('statusMessage').className = 'status-message';
+            document.getElementById('statusMessage').textContent = '';
+        }
+
+        function showStatus(message, type = 'info') {
+            const statusEl = document.getElementById('statusMessage');
+            statusEl.textContent = message;
+            statusEl.className = `status-message status-${type} active`;
+        }
+
+        function displayLocation(location) {
+            document.getElementById('sourceValue').textContent = location.source;
+            document.getElementById('sourceValue').className = `badge badge-${location.source}`;
+
+            document.getElementById('cityValue').textContent = location.city || 'Unknown';
+            document.getElementById('areaValue').textContent = location.area || '-';
+            document.getElementById('regionValue').textContent = location.region || '-';
+            document.getElementById('timestampValue').textContent = new Date(location.timestamp).toLocaleTimeString();
+
+            if (location.latitude && location.longitude) {
+                document.getElementById('coordsItem').style.display = 'flex';
+                document.getElementById('coordsValue').textContent = `${location.latitude.toFixed(4)}, ${location.longitude.toFixed(4)}`;
+            } else {
+                document.getElementById('coordsItem').style.display = 'none';
+            }
+
+            if (location.accuracy) {
+                document.getElementById('accuracyItem').style.display = 'flex';
+                document.getElementById('accuracyValue').textContent = `±${Math.round(location.accuracy)}m`;
+            } else {
+                document.getElementById('accuracyItem').style.display = 'none';
+            }
+
+            document.getElementById('locationDisplay').classList.add('active');
+
+            // Show explanation
+            /*
+            const explanation = explanations[location.source] || "Location detected via unknown method.";
+            document.getElementById('explanationText').textContent = explanation;
+            document.getElementById('explanationBox').classList.add('active');
+            */
+        }
+
+        async function handleGPSSuccess(position) {
+            console.log('✅ GPS Success! Coordinates:', position.coords);
+            showStatus('GPS location acquired! Verifying with backend...', 'info');
+
+            const data = {
+                latitude: position.coords.latitude,
+                longitude: position.coords.longitude,
+                accuracy: position.coords.accuracy
+            };
+
+            try {
+                const response = await fetch(`${API_BASE}/api/location/gps`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+
+                if (!response.ok) throw new Error(`Backend error: ${response.status}`);
+
+                const location = await response.json();
+                console.log('Backend response:', location);
+
+                showStatus('✓ Location verified via GPS!', 'success');
+                displayLocation(location);
+            } catch (error) {
+                console.error('❌ Backend GPS validation failed:', error);
+                showStatus('GPS signal valid, but backend connection failed. Trying fallback...', 'warning');
+                // Only fallback if backend fails, but we technically HAD GPS. 
+                // We'll treat this as a "detection failure" for the sake of the user getting A result.
+                await fallbackToUnified();
+            }
+            // Re-enable button
+            const btn = document.getElementById('detectBtn');
+            btn.disabled = false;
+            btn.innerHTML = '🎯 Detect Again';
+        }
+
+        async function handleGPSDenied(error) {
+            console.warn('⚠️ GPS Error/Denied:', error.message, 'Code:', error.code);
+
+            let msg = 'GPS error.';
+            if (error.code === 1) msg = 'GPS permission denied.';
+            else if (error.code === 2) msg = 'GPS position unavailable.';
+            else if (error.code === 3) msg = 'GPS timeout.';
+
+            showStatus(`${msg} Falling back to secondary methods...`, 'warning');
+            await fallbackToUnified();
+        }
+
+        async function fallbackToUnified() {
+            console.log('🔄 Initiating Fallback (Cache/IP)...');
+
+            try {
+                // CRITICAL: gps_fail=true MUST be passed
+                const response = await fetch(`${API_BASE}/api/location/detect?gps_fail=true`, {
+                    method: 'POST'
+                });
+
+                const location = await response.json();
+                console.log('Fallback data:', location);
+
+                if (location.source === 'pending_gps') {
+                    console.warn('Backend returned pending_gps. This shouldn\'t happen in fallback.');
+                    showStatus('Waiting for GPS...', 'info');
+                    return;
+                }
+
+                if (!location.city || location.source === 'unknown') {
+                    showStatus('Could not detect location. Please enter manually.', 'warning');
+                    document.getElementById('manualInput').classList.add('active');
+                } else {
+                    if (location.source === 'cached') {
+                        showStatus('✓ Location retrieved from cache (GPS failed)', 'success');
+                    } else if (location.source === 'ip') {
+                        showStatus('✓ Location approximated via IP (GPS failed)', 'success');
+                    }
+                    displayLocation(location);
+
+                    if (location.source === 'ip') {
+                        setTimeout(() => {
+                            showStatus(`Is "${location.city}" correct?`, 'info');
+                            document.getElementById('manualInput').classList.add('active');
+                        }, 1500);
+                    }
+                }
+            } catch (error) {
+                console.error('Fallback failed:', error);
+                showStatus('Detection failed. Enter manually.', 'warning');
+                document.getElementById('manualInput').classList.add('active');
+            }
+
+            // Always re-enable button
+            const btn = document.getElementById('detectBtn');
+            btn.disabled = false;
+            btn.innerHTML = '🎯 Detect Again';
+        }
+
+        async function submitManualLocation() {
+            const city = document.getElementById('cityInput').value;
+            const region = document.getElementById('regionInput').value;
+
+            if (!city) {
+                alert('Please enter a city');
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/api/location/manual`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ city, region })
+                });
+
+                const location = await response.json();
+                displayLocation(location);
+                showStatus('✓ Manual location set', 'success');
+                document.getElementById('manualInput').classList.remove('active');
+
+            } catch (e) {
+                console.error('Manual submit failed', e);
+                alert('Failed to submit location');
+            }
+        }
+
+        function detectLocation() {
+            console.log('🚀 Starting new detection flow...');
+
+            // Reset UI State
+            resetUI();
+
+            // Explicitly ensure explanation box is hidden at start of new detection
+            document.getElementById('explanationBox').classList.remove('active');
+
+            const btn = document.getElementById('detectBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="loading-spinner"></span>Requesting Access...';
+
+            if (!navigator.geolocation) {
+                console.error('Geolocation not supported');
+                handleGPSDenied({ message: 'Not supported', code: 0 });
+                return;
+            }
+
+            console.log('📍 Calling navigator.geolocation.getCurrentPosition...');
+            showStatus('Requesting location permission...', 'info');
+
+            navigator.geolocation.getCurrentPosition(
+                handleGPSSuccess,
+                handleGPSDenied,
+                {
+                    enableHighAccuracy: true,
+                    timeout: 10000,
+                    maximumAge: 0
+                }
+            );
+        }
+
+        // IMMEDIATE EXECUTION ON LOAD
+        window.addEventListener('load', () => {
+            console.log('Page loaded. EXECUTING GPS REQUEST IMMEDIATELY.');
+            detectLocation(); // No timeout, instant execution
+        });
+
+        // Allow Enter key to submit manual location
+        document.getElementById('cityInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') submitManualLocation();
+        });
+        document.getElementById('regionInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') submitManualLocation();
+        });
+    </script>
+</body>
+
+</html>
