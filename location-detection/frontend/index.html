@@ -308,6 +308,12 @@
             background: rgba(255, 255, 255, 0.08);
         }
 
+        .input-group input:focus {
+            outline: none;
+            border-color: #667eea;
+            background: rgba(255, 255, 255, 0.08);
+        }
+
         .info-box {
             background: rgba(102, 126, 234, 0.1);
             border: 1px solid rgba(102, 126, 234, 0.2);
@@ -326,35 +332,6 @@
         }
 
         .info-box p {
-            font-size: 0.875rem;
-            color: var(--text-secondary);
-            line-height: 1.6;
-        }
-
-        .explanation-box {
-            background: rgba(168, 237, 234, 0.1);
-            border: 1px solid rgba(168, 237, 234, 0.2);
-            border-radius: 12px;
-            padding: 16px;
-            margin-top: 20px;
-            display: none;
-        }
-
-        .explanation-box.active {
-            display: block;
-            animation: slideUp 0.4s ease-out;
-        }
-
-        .explanation-box h4 {
-            font-size: 0.875rem;
-            font-weight: 600;
-            color: #a8edea;
-            margin-bottom: 8px;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-
-        .explanation-box p {
             font-size: 0.875rem;
             color: var(--text-secondary);
             line-height: 1.6;
@@ -386,8 +363,8 @@
         <div class="info-box">
             <h3>How It Works</h3>
             <p>This system automatically detects your location using: <strong>GPS</strong> (high accuracy) →
-                <strong>Cached Location</strong> (if recent) → <strong>IP Address</strong> (approximate) →
-                <strong>Manual Input</strong> (as final fallback).
+                <strong>IP Geolocation</strong> (precise lookup) → <strong>Cache</strong> (if available) →
+                <strong>Manual Input</strong> (final fallback).
             </p>
         </div>
 
@@ -429,9 +406,14 @@
                 </div>
             </div>
 
-            <div id="explanationBox" class="explanation-box">
-                <h4>How was this detected?</h4>
-                <p id="explanationText"></p>
+            <div id="detectionDetails"
+                style="display: none; border-top: 1px solid rgba(255,255,255,0.1); margin-top: 20px; padding-top: 20px;">
+                <button id="debugToggle" class="btn btn-secondary"
+                    style="padding: 8px 16px; font-size: 0.8rem; width: auto; margin-bottom: 10px;"
+                    onclick="toggleDebug()">
+                    Show Trace ▸
+                </button>
+                <div id="detectionTimeline" style="display: none;"></div>
             </div>
 
             <div id="manualInput" class="manual-input">
@@ -452,15 +434,16 @@
 
     <script>
         const API_BASE = 'http://localhost:8000';
+        const DEBUG_MODE = true; // Toggle for development visibility
 
-        // ... [Explanations object remains same] ...
+        let pendingCoords = null;
 
         function resetUI() {
             document.getElementById('locationDisplay').classList.remove('active');
             document.getElementById('manualInput').classList.remove('active');
-            document.getElementById('explanationBox').classList.remove('active');
             document.getElementById('statusMessage').className = 'status-message';
             document.getElementById('statusMessage').textContent = '';
+            document.getElementById('detectionDetails').style.display = 'none';
         }
 
         function showStatus(message, type = 'info') {
@@ -469,42 +452,127 @@
             statusEl.className = `status-message status-${type} active`;
         }
 
+        function toggleDebug() {
+            const details = document.getElementById('detectionTimeline');
+            const btn = document.getElementById('debugToggle');
+            if (details.style.display === 'none') {
+                details.style.display = 'block';
+                btn.textContent = 'Hide Trace ▾';
+            } else {
+                details.style.display = 'none';
+                btn.textContent = 'Show Trace ▸';
+            }
+        }
+
+        function renderTimeline(trace) {
+            if (!trace) return '';
+            let html = `<div style="margin-top: 15px; font-size: 0.85rem; color: var(--text-secondary); text-align: left; padding: 12px; background: rgba(0,0,0,0.2); border-radius: 8px;">`;
+            html += `<div style="color: var(--primary-gradient); font-weight: bold; margin-bottom: 8px;">TRACE VERSION: ${trace.trace_version}</div>`;
+
+            // Step 1: GPS
+            let gpsStatus = '⚪ Skipped';
+            if (trace.gps_attempted) {
+                gpsStatus = trace.gps_success ? '🟢 GPS Accepted' : '🔴 GPS Failed';
+            }
+            html += `<div>1. GPS Check: ${gpsStatus}</div>`;
+
+            // Step 2: IP
+            let ipStatus = '⚪ Skipped';
+            if (trace.ip_attempted) {
+                if (trace.ip_provider_used) {
+                    ipStatus = `🟢 IP Found (${trace.ip_provider_used})`;
+                } else {
+                    ipStatus = '🔴 IP Lookup Failed';
+                }
+            }
+            html += `<div>2. IP Lookup: ${ipStatus}</div>`;
+
+            // Step 3: Proximity/Cache
+            if (trace.cache_found) {
+                html += `<div>3. Cache Found: ${trace.cache_coordinates?.lat || trace.cache_coordinates?.latitude}, ${trace.cache_coordinates?.lon || trace.cache_coordinates?.longitude}</div>`;
+                if (trace.distance_km !== null) {
+                    html += `<div>4. Proximity Check: ${trace.distance_km}km from cache</div>`;
+                }
+            } else if (trace.ip_attempted) {
+                html += `<div>3. Cache: Not found</div>`;
+            }
+
+            // Final
+            html += `<div style="margin-top: 8px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 8px; font-weight: 600; color: #fff;">DECISION: ${trace.decision}</div>`;
+            if (trace.chain_stopped) {
+                html += `<div style="color: #4facfe; font-size: 0.75rem;">⚡ Logic stopped early: ${trace.chain_stopped}</div>`;
+            }
+            html += `</div>`;
+            return html;
+        }
+
         function displayLocation(location) {
-            document.getElementById('sourceValue').textContent = location.source;
-            document.getElementById('sourceValue').className = `badge badge-${location.source}`;
+            console.log("Processing backend response:", location);
 
-            document.getElementById('cityValue').textContent = location.city || 'Unknown';
-            document.getElementById('areaValue').textContent = location.area || '-';
-            document.getElementById('regionValue').textContent = location.region || '-';
-            document.getElementById('timestampValue').textContent = new Date(location.timestamp).toLocaleTimeString();
+            // SAFETY RULE: If verified, never auto-retry.
+            if (location.verified) {
+                const btn = document.getElementById('detectBtn');
+                btn.disabled = false;
+                btn.innerHTML = '🎯 Detect Again';
+                showStatus(`✓ Location verified via ${location.source}!`, 'success');
+                document.getElementById('manualInput').classList.remove('active');
+                pendingCoords = null;
+            } else if (location.requires_confirmation) {
+                showStatus(`Is "${location.city}" the correct location?`, 'info');
+                document.getElementById('manualInput').classList.add('active');
+                document.getElementById('cityInput').value = location.city || '';
+                document.getElementById('regionInput').value = location.region || '';
+                pendingCoords = { lat: location.latitude, lon: location.longitude };
 
-            if (location.latitude && location.longitude) {
-                document.getElementById('coordsItem').style.display = 'flex';
-                document.getElementById('coordsValue').textContent = `${location.latitude.toFixed(4)}, ${location.longitude.toFixed(4)}`;
-            } else {
-                document.getElementById('coordsItem').style.display = 'none';
+                const btn = document.getElementById('detectBtn');
+                btn.disabled = false;
+                btn.innerHTML = '🎯 Detect Again';
+            } else if (location.source === 'none') {
+                showStatus('Location unavailable. Please enter manually.', 'warning');
+                document.getElementById('manualInput').classList.add('active');
+                document.getElementById('locationDisplay').classList.remove('active');
+
+                const btn = document.getElementById('detectBtn');
+                btn.disabled = false;
+                btn.innerHTML = '🎯 Detect Again';
             }
 
-            if (location.accuracy) {
-                document.getElementById('accuracyItem').style.display = 'flex';
-                document.getElementById('accuracyValue').textContent = `±${Math.round(location.accuracy)}m`;
-            } else {
-                document.getElementById('accuracyItem').style.display = 'none';
+            // Debug UI
+            if (DEBUG_MODE && location.trace) {
+                document.getElementById('detectionDetails').style.display = 'block';
+                document.getElementById('detectionTimeline').innerHTML = renderTimeline(location.trace);
             }
 
-            document.getElementById('locationDisplay').classList.add('active');
+            // Update display card
+            if (location.city || (location.latitude && location.longitude)) {
+                document.getElementById('sourceValue').textContent = location.source;
+                document.getElementById('sourceValue').className = `badge badge-${location.source}`;
+                document.getElementById('cityValue').textContent = location.city || '-';
+                document.getElementById('areaValue').textContent = location.area || '-';
+                document.getElementById('regionValue').textContent = location.region || '-';
+                document.getElementById('timestampValue').textContent = new Date(location.timestamp).toLocaleTimeString();
 
-            // Show explanation
-            /*
-            const explanation = explanations[location.source] || "Location detected via unknown method.";
-            document.getElementById('explanationText').textContent = explanation;
-            document.getElementById('explanationBox').classList.add('active');
-            */
+                if (location.latitude && location.longitude) {
+                    document.getElementById('coordsItem').style.display = 'flex';
+                    document.getElementById('coordsValue').textContent = `${location.latitude.toFixed(4)}, ${location.longitude.toFixed(4)}`;
+                } else {
+                    document.getElementById('coordsItem').style.display = 'none';
+                }
+
+                if (location.accuracy) {
+                    document.getElementById('accuracyItem').style.display = 'flex';
+                    document.getElementById('accuracyValue').textContent = `±${Math.round(location.accuracy)}m`;
+                } else {
+                    document.getElementById('accuracyItem').style.display = 'none';
+                }
+
+                document.getElementById('locationDisplay').classList.add('active');
+            }
         }
 
         async function handleGPSSuccess(position) {
             console.log('✅ GPS Success! Coordinates:', position.coords);
-            showStatus('GPS location acquired! Verifying with backend...', 'info');
+            showStatus('GPS location acquired! Verifying...', 'info');
 
             const data = {
                 latitude: position.coords.latitude,
@@ -520,106 +588,66 @@
                 });
 
                 if (!response.ok) throw new Error(`Backend error: ${response.status}`);
-
                 const location = await response.json();
-                console.log('Backend response:', location);
-
-                showStatus('✓ Location verified via GPS!', 'success');
                 displayLocation(location);
+
+                if (location.trace?.chain_stopped === 'gps') {
+                    console.log('⚡ Chain stopped via GPS flag as requested');
+                }
             } catch (error) {
                 console.error('❌ Backend GPS validation failed:', error);
-                showStatus('GPS signal valid, but backend connection failed. Trying fallback...', 'warning');
-                // Only fallback if backend fails, but we technically HAD GPS. 
-                // We'll treat this as a "detection failure" for the sake of the user getting A result.
+                showStatus('GPS signal valid, but backend failed. Falling back...', 'warning');
                 await fallbackToUnified();
             }
-            // Re-enable button
-            const btn = document.getElementById('detectBtn');
-            btn.disabled = false;
-            btn.innerHTML = '🎯 Detect Again';
         }
 
         async function handleGPSDenied(error) {
-            console.warn('⚠️ GPS Error/Denied:', error.message, 'Code:', error.code);
-
+            console.warn('⚠️ GPS Error/Denied:', error.message);
             let msg = 'GPS error.';
             if (error.code === 1) msg = 'GPS permission denied.';
             else if (error.code === 2) msg = 'GPS position unavailable.';
             else if (error.code === 3) msg = 'GPS timeout.';
-
-            showStatus(`${msg} Falling back to secondary methods...`, 'warning');
+            showStatus(`${msg} Attempting network-based lookup...`, 'warning');
             await fallbackToUnified();
         }
 
         async function fallbackToUnified() {
-            console.log('🔄 Initiating Fallback (Cache/IP)...');
-
             try {
-                // CRITICAL: gps_fail=true MUST be passed
-                const response = await fetch(`${API_BASE}/api/location/detect?gps_fail=true`, {
-                    method: 'POST'
-                });
-
+                const response = await fetch(`${API_BASE}/api/location/detect?gps_fail=true`, { method: 'POST' });
                 const location = await response.json();
-                console.log('Fallback data:', location);
-
-                if (location.source === 'pending_gps') {
-                    console.warn('Backend returned pending_gps. This shouldn\'t happen in fallback.');
-                    showStatus('Waiting for GPS...', 'info');
-                    return;
-                }
-
-                if (!location.city || location.source === 'unknown') {
-                    showStatus('Could not detect location. Please enter manually.', 'warning');
-                    document.getElementById('manualInput').classList.add('active');
-                } else {
-                    if (location.source === 'cached') {
-                        showStatus('✓ Location retrieved from cache (GPS failed)', 'success');
-                    } else if (location.source === 'ip') {
-                        showStatus('✓ Location approximated via IP (GPS failed)', 'success');
-                    }
-                    displayLocation(location);
-
-                    if (location.source === 'ip') {
-                        setTimeout(() => {
-                            showStatus(`Is "${location.city}" correct?`, 'info');
-                            document.getElementById('manualInput').classList.add('active');
-                        }, 1500);
-                    }
-                }
+                displayLocation(location);
             } catch (error) {
                 console.error('Fallback failed:', error);
                 showStatus('Detection failed. Enter manually.', 'warning');
                 document.getElementById('manualInput').classList.add('active');
+                const btn = document.getElementById('detectBtn');
+                btn.disabled = false;
+                btn.innerHTML = '🎯 Detect Again';
             }
-
-            // Always re-enable button
-            const btn = document.getElementById('detectBtn');
-            btn.disabled = false;
-            btn.innerHTML = '🎯 Detect Again';
         }
 
         async function submitManualLocation() {
             const city = document.getElementById('cityInput').value;
             const region = document.getElementById('regionInput').value;
+            if (!city) { alert('Please enter a city'); return; }
 
-            if (!city) {
-                alert('Please enter a city');
-                return;
+            const payload = { city, region };
+            if (pendingCoords) {
+                payload.latitude = pendingCoords.lat;
+                payload.longitude = pendingCoords.lon;
             }
 
             try {
                 const response = await fetch(`${API_BASE}/api/location/manual`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ city, region })
+                    body: JSON.stringify(payload)
                 });
-
                 const location = await response.json();
                 displayLocation(location);
-                showStatus('✓ Manual location set', 'success');
+                showStatus('✓ Location confirmed!', 'success');
                 document.getElementById('manualInput').classList.remove('active');
-
+                pendingCoords = null;
             } catch (e) {
                 console.error('Manual submit failed', e);
                 alert('Failed to submit location');
@@ -627,45 +655,28 @@
         }
 
         function detectLocation() {
-            console.log('🚀 Starting new detection flow...');
-
-            // Reset UI State
             resetUI();
-
-            // Explicitly ensure explanation box is hidden at start of new detection
-            document.getElementById('explanationBox').classList.remove('active');
-
             const btn = document.getElementById('detectBtn');
             btn.disabled = true;
-            btn.innerHTML = '<span class="loading-spinner"></span>Requesting Access...';
+            btn.innerHTML = '<span class="loading-spinner"></span>Finding you...';
 
             if (!navigator.geolocation) {
-                console.error('Geolocation not supported');
                 handleGPSDenied({ message: 'Not supported', code: 0 });
                 return;
             }
 
-            console.log('📍 Calling navigator.geolocation.getCurrentPosition...');
-            showStatus('Requesting location permission...', 'info');
-
+            showStatus('Requesting GPS access...', 'info');
             navigator.geolocation.getCurrentPosition(
                 handleGPSSuccess,
                 handleGPSDenied,
-                {
-                    enableHighAccuracy: true,
-                    timeout: 10000,
-                    maximumAge: 0
-                }
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
             );
         }
 
-        // IMMEDIATE EXECUTION ON LOAD
         window.addEventListener('load', () => {
-            console.log('Page loaded. EXECUTING GPS REQUEST IMMEDIATELY.');
-            detectLocation(); // No timeout, instant execution
+            detectLocation();
         });
 
-        // Allow Enter key to submit manual location
         document.getElementById('cityInput').addEventListener('keypress', (e) => {
             if (e.key === 'Enter') submitManualLocation();
         });

@@ -1,0 +1,28 @@
+{
+  "trace_version": "v1.0",
+  "gps_attempted": false,
+  "gps_success": false,
+  "ip_attempted": true,
+  "ip_provider_used": "ipinfo.io",
+  "ip_raw_response": {
+    "ip": "49.37.241.21",
+    "city": "Bengaluru",
+    "region": "Karnataka",
+    "country": "IN",
+    "loc": "12.9719,77.5937",
+    "org": "AS55836 Reliance Jio Infocomm Limited",
+    "postal": "562114",
+    "timezone": "Asia/Kolkata",
+    "readme": "https://ipinfo.io/missingauth"
+  },
+  "cache_found": true,
+  "cache_coordinates": {
+    "lat": 13.01020130409509,
+    "lon": 77.52521385274463
+  },
+  "distance_km": 8.56,
+  "decision": "IP accepted (matches cache)",
+  "final_source": "ip",
+  "chain_stopped": null,
+  "timestamp": "2026-02-17T14:25:43.520931"
+}
