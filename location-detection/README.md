@@ -1,8 +1,8 @@
-# 📍 Hybrid Location Detection Demo - Production Grade
+#  Hybrid Location Detection Demo - Production Grade
 
 A **production-grade** location detection system demonstrating how professional platforms (Google Maps, Uber, Swiggy) detect user location using a deterministic **hybrid fallback chain** with server-side traceability and proximity verification.
 
-## 🎯 What This Demonstrates
+##  What This Demonstrates
 
 This project implements a strictly ordered location detection flow:
 
@@ -20,14 +20,14 @@ This project implements a strictly ordered location detection flow:
 4.  **Manual Input** (Safety Net)
     *   Final fallback allows users to manually specify their location.
 
-## 🆕 Advanced Features
+##  Advanced Features
 
-*   ✅ **Traceability v1.0**: Every detection generates a detailed JSON trace (`backend/detection_trace.json`) for auditing decisions.
-*   ✅ **20km Distance Rule**: Algorithmic verification of IP locations against historical cache to prevent spoofing or extreme inaccuracies.
-*   ✅ **Debug Trace UI**: Toggleable real-time timeline in the frontend to visualize the backend's decision logic.
-*   ✅ **Safety Locking**: Frontend prevents automatic retry loops once a location is verified.
+*    **Traceability v1.0**: Every detection generates a detailed JSON trace (`backend/detection_trace.json`) for auditing decisions.
+*    **20km Distance Rule**: Algorithmic verification of IP locations against historical cache to prevent spoofing or extreme inaccuracies.
+*    **Debug Trace UI**: Toggleable real-time timeline in the frontend to visualize the backend's decision logic.
+*    **Safety Locking**: Frontend prevents automatic retry loops once a location is verified.
 
-## 🏗️ Project Structure
+##  Project Structure
 
 ```text
 location-demo/
@@ -42,7 +42,7 @@ location-demo/
 └── README.md                   # This file
 ```
 
-## 🚀 How to Run the Project
+##  How to Run the Project
 
 You do not need any batch files to run this project. Follow these cross-platform steps:
 
@@ -80,7 +80,7 @@ You do not need any batch files to run this project. Follow these cross-platform
 3.  Open your browser and navigate to:
     `http://localhost:8080/frontend/index.html`
 
-## 📡 Traceability & Audit Logs
+##  Traceability & Audit Logs
 
 For every detection attempt, the backend produces a trace that explains **why** a certain source was chosen.
 
